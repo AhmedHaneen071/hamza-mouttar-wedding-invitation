@@ -183,13 +183,16 @@ function App() {
     if (audio) { window.clearInterval(audio.timer); audio.context.close(); }
   }, []);
   const startMusic = async () => {
+    if (audioRef.current) return true;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return false;
     try {
       const context = new AudioContext();
       const volume = context.createGain();
       volume.gain.setValueAtTime(0, context.currentTime);
-      volume.gain.linearRampToValueAtTime(0.045, context.currentTime + 2.2);
+      // Keep the ambient accompaniment clearly audible on phone speakers while
+      // letting it fade in gently after the visitor opens the invitation.
+      volume.gain.linearRampToValueAtTime(0.12, context.currentTime + 1.4);
       volume.connect(context.destination);
       const chords = [[146.83, 174.61, 220, 261.63], [116.54, 146.83, 174.61, 220], [87.31, 110, 130.81, 164.81], [98, 130.81, 146.83, 196]];
       const oscillators = chords[0].map((frequency, index) => {
@@ -208,6 +211,12 @@ function App() {
       }, 4800);
       audioRef.current = { context, volume, timer };
       await context.resume();
+      if (context.state !== 'running') {
+        window.clearInterval(timer);
+        audioRef.current = null;
+        await context.close();
+        return false;
+      }
       setMusicOn(true);
       return true;
     } catch { return false; }
