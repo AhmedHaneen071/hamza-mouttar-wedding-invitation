@@ -101,7 +101,7 @@ function Intro({ stage, onOpen }) {
   </motion.section>}</AnimatePresence>;
 }
 
-function Navigation({ musicOn, onToggleMusic }) {
+function Navigation() {
   const [active, setActive] = useState('home');
   const { scrollYProgress } = useScroll();
   useEffect(() => {
@@ -124,9 +124,6 @@ function Navigation({ musicOn, onToggleMusic }) {
         <span className="section-nav-label">{item.label}</span><span className="section-nav-short">{item.short}</span>
       </motion.a></li>)}
     </ul></nav>
-    <motion.button className={`music-toggle music-player${musicOn ? ' playing' : ''}`} onClick={onToggleMusic} aria-label={musicOn ? 'Pause background music' : 'Play background music'} title={musicOn ? 'Pause background music' : 'Play background music'} whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}>
-      <span className="music-icon">{musicOn ? '♫' : '♪'}</span>{musicOn ? 'Music on' : 'Music off'}
-    </motion.button>
   </>;
 }
 
@@ -171,70 +168,13 @@ function EventCard({ id, kind, date, title, venue, variant, calendarEvents, chil
 
 function App() {
   const [stage, setStage] = useState('loading');
-  const [musicOn, setMusicOn] = useState(false);
-  const audioRef = useRef(null);
   const reduceMotion = useReducedMotion();
   useEffect(() => {
     const timer = window.setTimeout(() => setStage('sealed'), 1450);
     return () => window.clearTimeout(timer);
   }, []);
-  useEffect(() => () => {
-    const audio = audioRef.current;
-    if (audio) { window.clearInterval(audio.timer); audio.context.close(); }
-  }, []);
-  const startMusic = async () => {
-    if (audioRef.current) return true;
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return false;
-    try {
-      const context = new AudioContext();
-      const volume = context.createGain();
-      volume.gain.setValueAtTime(0, context.currentTime);
-      // Keep the ambient accompaniment clearly audible on phone speakers while
-      // letting it fade in gently after the visitor opens the invitation.
-      volume.gain.linearRampToValueAtTime(0.12, context.currentTime + 1.4);
-      volume.connect(context.destination);
-      const chords = [[146.83, 174.61, 220, 261.63], [116.54, 146.83, 174.61, 220], [87.31, 110, 130.81, 164.81], [98, 130.81, 146.83, 196]];
-      const oscillators = chords[0].map((frequency, index) => {
-        const oscillator = context.createOscillator();
-        const tone = context.createGain();
-        oscillator.type = index === 0 ? 'sine' : 'triangle';
-        oscillator.frequency.value = frequency;
-        tone.gain.value = index === 0 ? 0.46 : 0.16;
-        oscillator.connect(tone); tone.connect(volume); oscillator.start();
-        return oscillator;
-      });
-      let chord = 0;
-      const timer = window.setInterval(() => {
-        chord = (chord + 1) % chords.length;
-        chords[chord].forEach((frequency, index) => oscillators[index].frequency.setTargetAtTime(frequency, context.currentTime, 1.4));
-      }, 4800);
-      audioRef.current = { context, volume, timer };
-      await context.resume();
-      if (context.state !== 'running') {
-        window.clearInterval(timer);
-        audioRef.current = null;
-        await context.close();
-        return false;
-      }
-      setMusicOn(true);
-      return true;
-    } catch { return false; }
-  };
-  const stopMusic = () => {
-    const audio = audioRef.current;
-    if (audio) {
-      window.clearInterval(audio.timer);
-      audio.volume.gain.setTargetAtTime(0, audio.context.currentTime, 0.18);
-      window.setTimeout(() => audio.context.close(), 900);
-      audioRef.current = null;
-    }
-    setMusicOn(false);
-  };
-  const toggleMusic = async () => { if (musicOn) stopMusic(); else await startMusic(); };
-  const openEnvelope = async () => {
+  const openEnvelope = () => {
     setStage('opening');
-    await startMusic();
     window.setTimeout(() => setStage('open'), reduceMotion ? 100 : 1050);
   };
 
@@ -242,7 +182,7 @@ function App() {
     <Intro stage={stage} onOpen={openEnvelope} />
     <div className={`invitation-site${stage === 'open' ? ' site-visible' : ''}`} aria-hidden={stage !== 'open'}>
       <a className="skip-link" href="#main">Skip to the wedding celebrations</a>
-      <Navigation musicOn={musicOn} onToggleMusic={toggleMusic} />
+      <Navigation />
       <main id="main">
         <section className="hero" id="home" aria-labelledby="hero-title">
           <JaliPattern className="hero-pattern" /><Corners className="hero-corners" />
